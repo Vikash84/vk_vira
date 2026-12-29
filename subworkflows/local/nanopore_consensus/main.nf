@@ -129,7 +129,7 @@ workflow WF_NANOPORE_CONSENSUS {
         // Sample metadata comes from the PASS VCF, not the reference.
         ch_norm_input = ARTIC_VCF_FILTER.out.pass_vcf
             .combine(ch_reference)
-            .map { meta, vcf, tbi, ref_meta, fasta ->
+            .map { meta, vcf, tbi, fasta ->
                 tuple(meta, fasta, vcf, tbi)
             }
 
@@ -141,7 +141,7 @@ workflow WF_NANOPORE_CONSENSUS {
         ch_consensus_input = BCFTOOLS_NORM.out.vcf
             .join(ch_depth_mask, by: [0])
             .combine(ch_reference)
-            .map { meta, vcf, tbi, mask, ref_meta, fasta ->
+            .map { meta, vcf, tbi, mask, fasta ->
                 tuple(meta, vcf, tbi, fasta, mask)
             }
 
