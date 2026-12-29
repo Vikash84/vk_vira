@@ -192,47 +192,28 @@ workflow WF_NANOPORE_CONSENSUS {
         // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ //
         // Consensus Generation
         // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ //
-        // Apply Masking
-        ARTIC_MASK(
-            ch_depth_mask
-                .join(ARTIC_VCF_FILTER.out.fail_vcf, by: [0]),
-            ch_reference
-        )
-        ch_versions = ch_versions.mix(ARTIC_MASK.out.versions)
 
-        // Normalize variants for consensus generation
+        // Normalize PASS variants against the original reference
         BCFTOOLS_NORM(
-            ARTIC_MASK.out.preconsensus
+            ch_reference
                 .join(ARTIC_VCF_FILTER.out.pass_vcf, by: [0])
         )
         ch_versions = ch_versions.mix(BCFTOOLS_NORM.out.versions)
 
-        // Create final consensus sequence with all variants
+        // Generate consensus using original reference,
+        // PASS variants, and low-coverage masking
         BCFTOOLS_CONSENSUS(
-            ARTIC_MASK.out.preconsensus
+            ch_reference
                 .join(ch_depth_mask, by: [0])
                 .join(BCFTOOLS_NORM.out.vcf, by: [0])
                 .map { meta, fasta, mask, vcf, tbi ->
                     [ meta, vcf, tbi, fasta, mask ]
                 }
         )
+
         ch_consensus = BCFTOOLS_CONSENSUS.out.consensus
         ch_versions = ch_versions.mix(BCFTOOLS_CONSENSUS.out.versions)
 
-        // Remove tabix index from vcf as it is not needed
-        ch_vcf = ARTIC_VCF_FILTER.out.pass_vcf
-            .map { meta, vcf, _tbi -> [ meta, vcf ] }
-    } else {
-        ARTIC_MINION(
-            ch_filtered_fastqs.pass,
-            ch_reference,
-            ch_primer_bed,
-            ch_model
-        )
-        ch_consensus = ARTIC_MINION.out.consensus
-        ch_bam = ARTIC_MINION.out.bam
-        ch_vcf = ARTIC_MINION.out.vcf
-        ch_versions = ch_versions.mix(ARTIC_MINION.out.versions)
     }
     emit:
     consensus             = ch_consensus                // channel: [ val(meta), file(consensus) ]
