@@ -124,17 +124,12 @@ workflow WF_NANOPORE_CONSENSUS {
             ch_versions = ch_versions.mix(CUSTOM_MAKE_DEPTH_MASK.out.versions)
         }
 
-        // Use the ORIGINAL reference, independent of its metadata key.
-        // This workflow assumes one reference FASTA for the run.
-        ch_original_reference = ch_reference
-            .map { ref_meta, fasta -> fasta }
-            .first()
-
-        // BCFTOOLS_NORM expects [meta, preconsensus, pass_vcf, pass_vcf_tbi].
-        // Its 'preconsensus' input now receives the ORIGINAL reference.
+        // Attach the shared original reference tuple [ref_meta, fasta].
+        // Do not use .first() or extract a bare Path from this value channel.
+        // Sample metadata comes from the PASS VCF, not the reference.
         ch_norm_input = ARTIC_VCF_FILTER.out.pass_vcf
-            .combine(ch_original_reference)
-            .map { meta, vcf, tbi, fasta ->
+            .combine(ch_reference)
+            .map { meta, vcf, tbi, ref_meta, fasta ->
                 tuple(meta, fasta, vcf, tbi)
             }
 
@@ -145,8 +140,8 @@ workflow WF_NANOPORE_CONSENSUS {
         // Join normalized variants with per-sample mask, then attach reference.
         ch_consensus_input = BCFTOOLS_NORM.out.vcf
             .join(ch_depth_mask, by: [0])
-            .combine(ch_original_reference)
-            .map { meta, vcf, tbi, mask, fasta ->
+            .combine(ch_reference)
+            .map { meta, vcf, tbi, mask, ref_meta, fasta ->
                 tuple(meta, vcf, tbi, fasta, mask)
             }
 
